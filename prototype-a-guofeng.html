@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>原型A国风版 - 萌虎小小姚</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        body { 
+            font-family: 'Noto Sans SC', sans-serif; 
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        #canvas-container { 
+            width: 100%; 
+            height: 600px; 
+            background: radial-gradient(ellipse at center, #8b4513 0%, #1a1a2e 70%);
+            border-radius: 24px; 
+            overflow: hidden; 
+            position: relative;
+            box-shadow: 
+                0 25px 80px rgba(0,0,0,0.6), 
+                inset 0 0 100px rgba(255, 200, 100, 0.1),
+                0 0 150px rgba(255, 150, 50, 0.15);
+            border: 2px solid rgba(255, 200, 100, 0.2);
+        }
+        
+        .emotion-btn {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 200, 100, 0.3);
+        }
+        
+        .emotion-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 30px rgba(255, 150, 50, 0.3);
+        }
+        
+        .emotion-btn.active {
+            box-shadow: 0 0 30px currentColor;
+            transform: scale(1.1);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .feature-card {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.2), rgba(255, 200, 100, 0.1));
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 200, 100, 0.2);
+            border-radius: 20px;
+            transition: all 0.4s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 200, 100, 0.5);
+            box-shadow: 0 20px 40px rgba(255, 150, 50, 0.2);
+        }
+        
+        .guofeng-pattern {
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 L35 15 L45 15 L37 22 L40 32 L30 26 L20 32 L23 22 L15 15 L25 15 Z' fill='none' stroke='rgba(255,200,100,0.1)' stroke-width='1'/%3E%3C/svg%3E");
+        }
+        
+        .status-bar {
+            background: linear-gradient(90deg, rgba(139, 69, 19, 0.3), rgba(255, 200, 100, 0.1));
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 200, 100, 0.2);
+        }
+        
+        .status-fill {
+            transition: width 0.5s ease, background-color 0.3s ease;
+        }
+        
+        .costume-tag {
+            background: linear-gradient(135deg, rgba(220, 38, 38, 0.8), rgba(185, 28, 28, 0.9));
+            border: 1px solid rgba(255, 200, 100, 0.5);
+            box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+        }
+        
+        .prompt-box {
+            background: rgba(0, 0, 0, 0.4);
+            border-left: 4px solid #f59e0b;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .wang-text {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-weight: 900;
+            color: rgba(0, 0, 0, 0.6);
+        }
+    </style>
+</head>
+<body class="text-white p-4 guofeng-pattern">
+    <div class="max-w-7xl mx-auto">
+        <!-- 标题 -->
+        <header class="text-center mb-8">
+            <h1 class="text-5xl font-bold mb-3 bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 bg-clip-text text-transparent">
+                🐯 原型A国风版
+            </h1>
+            <p class="text-xl text-orange-200">萌虎小小姚 · 国风情绪变装系统</p>
+            <div class="flex justify-center gap-3 mt-4 flex-wrap">
+                <span class="px-3 py-1 bg-red-500/30 rounded-full text-sm border border-red-400/30">🏮 国风服饰</span>
+                <span class="px-3 py-1 bg-orange-500/30 rounded-full text-sm border border-orange-400/30">🎭 情绪神态</span>
+                <span class="px-3 py-1 bg-yellow-500/30 rounded-full text-sm border border-yellow-400/30">✨ 王字纹理</span>
+                <span class="px-3 py-1 bg-pink-500/30 rounded-full text-sm border border-pink-400/30">🧧 毛绒质感</span>
+            </div>
+        </header>
+
+        <!-- 主内容区 -->
+        <div class="grid lg:grid-cols-3 gap-6">
+            <!-- 3D展示区 -->
+            <div class="lg:col-span-2">
+                <div id="canvas-container"></div>
+                
+                <!-- 视角控制 -->
+                <div class="flex justify-center gap-3 mt-4 flex-wrap">
+                    <button onclick="setCameraView('front')" class="px-4 py-2 bg-gradient-to-r from-red-600/50 to-orange-600/50 hover:from-red-500/50 hover:to-orange-500/50 rounded-lg transition border border-orange-400/30">正面</button>
+                    <button onclick="setCameraView('side')" class="px-4 py-2 bg-gradient-to-r from-red-600/50 to-orange-600/50 hover:from-red-500/50 hover:to-orange-500/50 rounded-lg transition border border-orange-400/30">侧面</button>
+                    <button onclick="setCameraView('top')" class="px-4 py-2 bg-gradient-to-r from-red-600/50 to-orange-600/50 hover:from-red-500/50 hover:to-orange-500/50 rounded-lg transition border border-orange-400/30">俯视</button>
+                    <button onclick="toggleAutoRotate()" class="px-4 py-2 bg-gradient-to-r from-yellow-600/50 to-amber-600/50 hover:from-yellow-500/50 hover:to-amber-500/50 rounded-lg transition border border-yellow-400/30">🔄 自动旋转</button>
+                    <button onclick="resetView()" class="px-4 py-2 bg-gradient-to-r from-orange-600/50 to-red-600/50 hover:from-orange-500/50 hover:to-red-500/50 rounded-lg transition border border-orange-400/30">↺ 重置</button>
+                </div>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="space-y-4">
+                <!-- 当前状态 -->
+                <div class="feature-card p-5">
+                    <h3 class="text-lg font-bold mb-4 text-orange-300">📊 当前状态</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>心情</span>
+                                <span id="mood-value" class="text-yellow-400">80%</span>
+                            </div>
+                            <div class="status-bar h-3">
+                                <div id="mood-bar" class="status-fill h-full bg-gradient-to-r from-yellow-400 to-orange-500" style="width: 80%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>精力</span>
+                                <span id="energy-value" class="text-green-400">90%</span>
+                            </div>
+                            <div class="status-bar h-3">
+                                <div id="energy-bar" class="status-fill h-full bg-gradient-to-r from-green-400 to-emerald-500" style="width: 90%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>亲密度</span>
+                                <span id="bond-value" class="text-pink-400">65%</span>
+                            </div>
+                            <div class="status-bar h-3">
+                                <div id="bond-bar" class="status-fill h-full bg-gradient-to-r from-pink-400 to-rose-500" style="width: 65%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 p-3 bg-black/30 rounded-lg border border-orange-400/20">
+                        <div class="text-sm text-orange-300 mb-1">当前情绪状态</div>
+                        <div id="current-emotion" class="text-xl font-bold text-yellow-400">😊 开心</div>
+                        <div id="current-costume" class="text-sm text-orange-300 mt-1">🏮 红金喜庆汉服</div>
+                    </div>
+                </div>
+
+                <!-- 情绪控制 -->
+                <div class="feature-card p-5">
+                    <h3 class="text-lg font-bold mb-4 text-red-300">🎭 国风情绪变装</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="setEmotion('happy')" class="emotion-btn active px-4 py-3 bg-gradient-to-r from-red-500 to-orange-500 rounded-xl font-medium text-white" id="btn-happy">
+                            <div class="text-2xl mb-1">😊</div>
+                            <div class="text-sm">开心</div>
+                            <div class="text-xs opacity-75">红金汉服</div>
+                        </button>
+                        <button onclick="setEmotion('acting-cute')" class="emotion-btn px-4 py-3 bg-gradient-to-r from-pink-400 to-purple-500 rounded-xl font-medium text-white" id="btn-acting-cute">
+                            <div class="text-2xl mb-1">🥺</div>
+                            <div class="text-sm">撒娇</div>
+                            <div class="text-xs opacity-75">粉紫襦裙</div>
+                        </button>
+                        <button onclick="setEmotion('crying')" class="emotion-btn px-4 py-3 bg-gradient-to-r from-gray-400 to-blue-400 rounded-xl font-medium text-white" id="btn-crying">
+                            <div class="text-2xl mb-1">😭</div>
+                            <div class="text-sm">大哭</div>
+                            <div class="text-xs opacity-75">素雅灰裙</div>
+                        </button>
+                        <button onclick="setEmotion('jealous')" class="emotion-btn px-4 py-3 bg-gradient-to-r from-pink-600 to-rose-600 rounded-xl font-medium text-white" id="btn-jealous">
+                            <div class="text-2xl mb-1">😤</div>
+                            <div class="text-sm">吃醋</div>
+                            <div class="text-xs opacity-75">华贵短袄</div>
+                        </button>
+                        <button onclick="setEmotion('surprised')" class="emotion-btn px-4 py-3 bg-gradient-to-r from-cyan-400 to-blue-500 rounded-xl font-medium text-white" id="btn-surprised">
+                            <div class="text-2xl mb-1">😲</div>
+                            <div class="text-sm">惊讶</div>
+                            <div class="text-xs opacity-75">俏皮唐装</div>
+                        </button>
+                        <button onclick="setEmotion('sad')" class="emotion-btn px-4 py-3 bg-gradient-to-r from-gray-300 to-gray-500 rounded-xl font-medium text-white" id="btn-sad">
+                            <div class="text-2xl mb-1">😢</div>
+                            <div class="text-sm">伤心</div>
+                            <div class="text-xs opacity-75">月白长衫</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 互动按钮 -->
+                <div class="feature-card p-5">
+                    <h3 class="text-lg font-bold mb-4 text-amber-300">👋 与萌虎互动</h3>
+                    <div class="space-y-2">
+                        <button onclick="triggerInteraction('pet')" class="w-full py-3 bg-gradient-to-r from-orange-500 to-red-500 rounded-xl hover:scale-[1.02] transition font-medium border border-orange-400/30">
+                            🤚 摸摸虎头
+                        </button>
+                        <button onclick="triggerInteraction('feed')" class="w-full py-3 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl hover:scale-[1.02] transition font-medium border border-green-400/30">
+                            🥟 喂食点心
+                        </button>
+                        <button onclick="triggerInteraction('play')" class="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-500 rounded-xl hover:scale-[1.02] transition font-medium border border-yellow-400/30">
+                            🎋 竹林嬉戏
+                        </button>
+                        <button onclick="triggerInteraction('hug')" class="w-full py-3 bg-gradient-to-r from-pink-500 to-rose-500 rounded-xl hover:scale-[1.02] transition font-medium border border-pink-400/30">
+                            🤗 温暖拥抱
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提示词展示区 -->
+        <div class="mt-8">
+            <h2 class="text-2xl font-bold mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-400">
+                🎨 AI绘画提示词展示
+            </h2>
+            
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 基础形象 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">基础形象</div>
+                    <h3 class="text-xl font-bold mb-3 text-orange-300">🐯 萌虎基础设定</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        3D Q版萌系风格，圆滚滚软乎乎的老虎幼崽体型，橙黄色毛发带清晰的黑色条状斑纹，额头有标志性的"王"字纹理；眼睛又大又圆呈琥珀色，眼尾带无辜感，鼻头粉润小巧，脸颊有蓬松绒毛，整体线条柔和，材质为哑光毛绒质感，光影温暖柔和，营造治愈可爱氛围。
+                    </div>
+                </div>
+                
+                <!-- 开心情绪 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">开心情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-red-300">🏮 红金喜庆汉服</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        身着红金配色的喜庆国风短款汉服，衣身绣有祥云与金虎纹样，领口和袖口有白色毛绒镶边；神态眯眼露笑，爪子轻轻挥舞，尾巴翘成小弯钩，整体洋溢热闹欢快的节日感。
+                    </div>
+                </div>
+                
+                <!-- 撒娇情绪 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">撒娇情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-pink-300">🌸 粉紫玉兔襦裙</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        穿着粉紫渐变的改良齐胸襦裙，裙身点缀玉兔捣药的刺绣纹样，搭配白色披帛；歪头蹭向一侧，耳朵耷拉，尾巴蜷成小圈，眼神水润带依赖感，整体软萌娇俏。
+                    </div>
+                </div>
+                
+                <!-- 大哭情绪 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">大哭情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-blue-300">🎋 素雅疏竹连衣裙</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        身着浅灰底色的素雅国风连衣裙，裙身绣有疏竹纹样，领口用浅蓝丝带系成蝴蝶结；双眼紧闭，泪珠挂在脸颊，耳朵向后贴，尾巴垂在身侧，整体流露委屈柔弱的气质。
+                    </div>
+                </div>
+                
+                <!-- 吃醋情绪 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">吃醋情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-rose-300">🌺 深粉牡丹短袄</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        穿着深粉色的华贵国风短袄，衣身绣有盛放的牡丹纹样，搭配同色系马面裙；眉头微蹙，耳朵向两侧撇，尾巴甩动，眼神带点小傲娇，整体呈现娇嗔又明艳的氛围。
+                    </div>
+                </div>
+                
+                <!-- 惊讶情绪 -->
+                <div class="feature-card p-6">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">惊讶情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-cyan-300">🦄 浅蓝麒麟唐装</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        身着浅蓝底色的俏皮唐装，衣身绣有瑞兽小麒麟纹样，领口有明黄色盘扣；眼睛瞪圆，耳朵竖起，爪子微微抬起，尾巴绷直，整体充满灵动活泼的好奇感。
+                    </div>
+                </div>
+                
+                <!-- 伤心情绪 -->
+                <div class="feature-card p-6 md:col-span-2 lg:col-span-3">
+                    <div class="costume-tag inline-block px-3 py-1 rounded-full text-xs mb-4">伤心情绪</div>
+                    <h3 class="text-xl font-bold mb-3 text-gray-300">🌙 月白梅枝长衫</h3>
+                    <div class="prompt-box p-4 rounded-lg text-sm text-gray-300 leading-relaxed">
+                        身着月白色的清冷国风长衫，衣身绣有暗纹梅枝，搭配浅灰长裤；眼神低垂，耳朵耷拉，尾巴蜷缩在腿边，身体微微缩起，整体流露孤寂落寞的气质。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let scene, camera, renderer;
+        let tigerGroup, headGroup, bodyGroup;
+        let leftEye, rightEye, leftEar, rightEar;
+        let mouth, tears = [], wangMark;
+        let animationId;
+        let autoRotate = false;
+        let currentEmotion = 'happy';
+        let mood = 80, energy = 90, bond = 65;
+        let cameraAngle = 0;
+        let isDragging = false;
+        let previousMouseX = 0;
+
+        // 情绪配置 - 国风版
+        const emotionConfigs = {
+            happy: {
+                eyeScaleY: 1, eyeScaleX: 1.2,
+                earRotation: 0.3,
+                mouthScale: 1.5,
+                bodyColor: 0xff8c00,
+                emissive: 0x331100,
+                label: '😊 开心',
+                costume: '🏮 红金喜庆汉服',
+                tailCurve: 0.5
+            },
+            sad: {
+                eyeScaleY: 0.7, eyeScaleX: 1,
+                earRotation: -0.2,
+                mouthScale: 0.8,
+                bodyColor: 0x8888aa,
+                emissive: 0x000022,
+                label: '😢 伤心',
+                costume: '🌙 月白梅枝长衫',
+                tailCurve: -0.3
+            },
+            crying: {
+                eyeScaleY: 0.6, eyeScaleX: 1.1,
+                earRotation: -0.4,
+                mouthScale: 0.6,
+                bodyColor: 0x666688,
+                emissive: 0x000033,
+                label: '😭 大哭',
+                costume: '🎋 素雅疏竹连衣裙',
+                tailCurve: -0.5,
+                showTears: true
+            },
+            'acting-cute': {
+                eyeScaleY: 1.3, eyeScaleX: 1.3,
+                earRotation: 0.1,
+                mouthScale: 0.9,
+                bodyColor: 0xff99aa,
+                emissive: 0x331122,
+                label: '🥺 撒娇',
+                costume: '🌸 粉紫玉兔襦裙',
+                tailCurve: 0.8,
+                headTilt: 0.3
+            },
+            jealous: {
+                eyeScaleY: 0.9, eyeScaleX: 0.9,
+                earRotation: 0.5,
+                mouthScale: 1,
+                bodyColor: 0xff6699,
+                emissive: 0x330011,
+                label: '😤 吃醋',
+                costume: '🌺 深粉牡丹短袄',
+                tailCurve: 0.2
+            },
+            surprised: {
+                eyeScaleY: 1.4, eyeScaleX: 1.4,
+                earRotation: 0.6,
+                mouthScale: 1.2,
+                bodyColor: 0xffaa44,
+                emissive: 0x332200,
+                label: '😲 惊讶',
+                costume: '🦄 浅蓝麒麟唐装',
+                tailCurve: 0.0
+            }
+        };
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+                
+                // 场景
+                scene = new THREE.Scene();
+                scene.fog = new THREE.Fog(0x2d1b69, 8, 25);
+                
+                // 相机
+                camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+                camera.position.set(0, 1.5, 6);
+                
+                // 渲染器
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                container.appendChild(renderer.domElement);
+                
+                // 灯光系统
+                setupLighting();
+                
+                // 创建国风萌虎
+                createGuofengTiger();
+                
+                // 地面
+                createGround();
+                
+                // 鼠标控制
+                setupMouseControls(container);
+                
+                // 开始动画
+                animate();
+                
+                console.log('国风萌虎初始化成功！');
+            } catch (error) {
+                console.error('初始化失败:', error);
+            }
+        }
+
+        function setupLighting() {
+            // 环境光 - 温暖的色调
+            const ambientLight = new THREE.AmbientLight(0xffddaa, 0.5);
+            scene.add(ambientLight);
+            
+            // 主光源 - 暖黄色
+            const mainLight = new THREE.DirectionalLight(0xffeebb, 1);
+            mainLight.position.set(5, 10, 7);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 2048;
+            mainLight.shadow.mapSize.height = 2048;
+            scene.add(mainLight);
+            
+            // 补光 - 金色
+            const fillLight = new THREE.DirectionalLight(0xffd700, 0.4);
+            fillLight.position.set(-5, 5, -5);
+            scene.add(fillLight);
+            
+            // 轮廓光 - 暖色
+            const rimLight = new THREE.SpotLight(0xffaa55, 0.8);
+            rimLight.position.set(0, 5, -5);
+            rimLight.lookAt(0, 0, 0);
+            scene.add(rimLight);
+        }
+
+        function createGuofengTiger() {
+            tigerGroup = new THREE.Group();
+            
+            // ========== 身体 ==========
+            bodyGroup = new THREE.Group();
+            
+            // 主身体 - 圆润的橘色
+            const bodyGeo = new THREE.SphereGeometry(1, 32, 32);
+            const bodyMat = new THREE.MeshPhongMaterial({
+                color: 0xff8c00,
+                shininess: 20
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.castShadow = true;
+            bodyGroup.add(body);
+            
+            // 白色腹部 - 蓬松感
+            const bellyGeo = new THREE.SphereGeometry(0.75, 32, 32);
+            const bellyMat = new THREE.MeshPhongMaterial({ 
+                color: 0xfffff0,
+                shininess: 10
+            });
+            const belly = new THREE.Mesh(bellyGeo, bellyMat);
+            belly.position.set(0, -0.2, 0.45);
+            belly.scale.set(1, 0.8, 0.5);
+            bodyGroup.add(belly);
+            
+            // 黑色条纹 - 清晰有力
+            for (let i = 0; i < 5; i++) {
+                const stripeGeo = new THREE.TorusGeometry(0.82 + i * 0.08, 0.05, 8, 32);
+                const stripeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+                const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+                stripe.position.set(0, 0.5 - i * 0.32, 0);
+                stripe.rotation.x = Math.PI / 2;
+                bodyGroup.add(stripe);
+            }
+            
+            tigerGroup.add(bodyGroup);
+            
+            // ========== 头部 ==========
+            headGroup = new THREE.Group();
+            headGroup.position.set(0, 1.4, 0.3);
+            
+            // 头主体 - 圆润
+            const headGeo = new THREE.SphereGeometry(0.95, 32, 32);
+            const headMat = new THREE.MeshPhongMaterial({ 
+                color: 0xff8c00, 
+                shininess: 20 
+            });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.castShadow = true;
+            headGroup.add(head);
+            
+            // 王字纹理 - 标志性特征
+            const wangGroup = new THREE.Group();
+            const wangMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+            
+            // 王一竖
+            const wangV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.02), wangMat);
+            wangV.position.set(0, 0.3, 0.92);
+            wangGroup.add(wangV);
+            
+            // 王三横
+            for (let i = 0; i < 3; i++) {
+                const width = i === 1 ? 0.35 : 0.25;
+                const wangH = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, 0.02), wangMat);
+                wangH.position.set(0, 0.5 - i * 0.2, 0.92);
+                wangGroup.add(wangH);
+            }
+            headGroup.add(wangGroup);
+            wangMark = wangGroup;
+            
+            // 白色嘴部区域 - 蓬松
+            const muzzleGeo = new THREE.SphereGeometry(0.5, 32, 32);
+            const muzzleMat = new THREE.MeshPhongMaterial({ color: 0xfffff0 });
+            const muzzle = new THREE.Mesh(muzzleGeo, muzzleMat);
+            muzzle.position.set(0, -0.35, 0.75);
+            muzzle.scale.set(1.3, 0.9, 0.6);
+            headGroup.add(muzzle);
+            
+            // 脸颊绒毛 - 蓬松感
+            const cheekGeo = new THREE.SphereGeometry(0.3, 16, 16);
+            const cheekMat = new THREE.MeshPhongMaterial({ 
+                color: 0xffaa55,
+                shininess: 5
+            });
+            
+            const leftCheek = new THREE.Mesh(cheekGeo, cheekMat);
+            leftCheek.position.set(-0.6, -0.1, 0.6);
+            headGroup.add(leftCheek);
+            
+            const rightCheek = new THREE.Mesh(cheekGeo, cheekMat);
+            rightCheek.position.set(0.6, -0.1, 0.6);
+            headGroup.add(rightCheek);
+            
+            // ========== 眼睛系统 - 琥珀色大眼睛 ==========
+            // 左眼
+            leftEye = new THREE.Group();
+            
+            // 眼白
+            const eyeWhite = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 32, 32),
+                new THREE.MeshPhongMaterial({ color: 0xffffff })
+            );
+            leftEye.add(eyeWhite);
+            
+            // 琥珀色眼珠
+            const pupil = new THREE.Mesh(
+                new THREE.SphereGeometry(0.14, 32, 32),
+                new THREE.MeshPhongMaterial({ 
+                    color: 0xffaa00,
+                    shininess: 100
+                })
+            );
+            pupil.position.z = 0.2;
+            leftEye.add(pupil);
+            
+            // 黑色瞳孔
+            const innerPupil = new THREE.Mesh(
+                new THREE.SphereGeometry(0.08, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0x000000 })
+            );
+            innerPupil.position.z = 0.22;
+            leftEye.add(innerPupil);
+            
+            // 高光
+            const highlight = new THREE.Mesh(
+                new THREE.SphereGeometry(0.05, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            highlight.position.set(0.07, 0.07, 0.24);
+            leftEye.add(highlight);
+            
+            leftEye.position.set(-0.38, 0.1, 0.72);
+            headGroup.add(leftEye);
+            
+            // 右眼
+            rightEye = leftEye.clone();
+            rightEye.position.set(0.38, 0.1, 0.72);
+            headGroup.add(rightEye);
+            
+            // 眼尾无辜感 - 添加眼尾线条（使用圆柱体代替胶囊体）
+            const eyeLineMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+            
+            const leftEyeLine = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.02, 0.02, 0.15, 8),
+                eyeLineMat
+            );
+            leftEyeLine.position.set(-0.55, 0.05, 0.7);
+            leftEyeLine.rotation.z = 0.3;
+            headGroup.add(leftEyeLine);
+            
+            const rightEyeLine = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.02, 0.02, 0.15, 8),
+                eyeLineMat
+            );
+            rightEyeLine.position.set(0.55, 0.05, 0.7);
+            rightEyeLine.rotation.z = -0.3;
+            headGroup.add(rightEyeLine);
+            
+            // ========== 鼻子 - 粉润小巧 ==========
+            const nose = new THREE.Mesh(
+                new THREE.SphereGeometry(0.1, 32, 32),
+                new THREE.MeshPhongMaterial({ 
+                    color: 0xff99aa,
+                    shininess: 50
+                })
+            );
+            nose.position.set(0, -0.15, 0.95);
+            nose.scale.set(1.2, 0.8, 0.6);
+            headGroup.add(nose);
+            
+            // ========== 嘴巴 - 可爱微笑 ==========
+            mouth = new THREE.Group();
+            
+            // 上唇
+            const upperLip = new THREE.Mesh(
+                new THREE.TorusGeometry(0.12, 0.03, 8, 32, Math.PI),
+                new THREE.MeshBasicMaterial({ color: 0x1a1a1a })
+            );
+            upperLip.rotation.x = Math.PI;
+            mouth.add(upperLip);
+            
+            // 下唇
+            const lowerLip = new THREE.Mesh(
+                new THREE.SphereGeometry(0.06, 16, 16),
+                new THREE.MeshPhongMaterial({ color: 0xff9999 })
+            );
+            lowerLip.position.set(0, -0.12, 0);
+            mouth.add(lowerLip);
+            
+            mouth.position.set(0, -0.4, 0.88);
+            headGroup.add(mouth);
+            
+            // ========== 耳朵 - 可动画 ==========
+            const earGeo = new THREE.ConeGeometry(0.35, 0.7, 32);
+            const earMat = new THREE.MeshPhongMaterial({ color: 0xff8c00 });
+            const innerEarMat = new THREE.MeshPhongMaterial({ color: 0xffc0cb });
+            
+            // 左耳组 - 可旋转
+            leftEar = new THREE.Group();
+            const leftEarOuter = new THREE.Mesh(earGeo, earMat);
+            leftEarOuter.rotation.z = 0.3;
+            leftEar.add(leftEarOuter);
+            
+            const leftEarInner = new THREE.Mesh(
+                new THREE.ConeGeometry(0.2, 0.45, 32),
+                innerEarMat
+            );
+            leftEarInner.position.set(-0.05, 0, 0.05);
+            leftEarInner.rotation.z = 0.3;
+            leftEar.add(leftEarInner);
+            
+            leftEar.position.set(-0.55, 0.85, 0.2);
+            headGroup.add(leftEar);
+            
+            // 右耳组 - 可旋转
+            rightEar = new THREE.Group();
+            const rightEarOuter = new THREE.Mesh(earGeo, earMat);
+            rightEarOuter.rotation.z = -0.3;
+            rightEar.add(rightEarOuter);
+            
+            const rightEarInner = new THREE.Mesh(
+                new THREE.ConeGeometry(0.2, 0.45, 32),
+                innerEarMat
+            );
+            rightEarInner.position.set(0.05, 0, 0.05);
+            rightEarInner.rotation.z = -0.3;
+            rightEar.add(rightEarInner);
+            
+            rightEar.position.set(0.55, 0.85, 0.2);
+            headGroup.add(rightEar);
+            
+            // ========== 眼泪系统 ==========
+            createTearSystem();
+            
+            tigerGroup.add(headGroup);
+            
+            // ========== 四肢 - 圆润短小的爪子 ==========
+            const pawGeo = new THREE.SphereGeometry(0.35, 32, 32);
+            const pawMat = new THREE.MeshPhongMaterial({ color: 0xff8c00 });
+            
+            // 前爪
+            const leftPaw = new THREE.Mesh(pawGeo, pawMat);
+            leftPaw.position.set(-0.75, 0.1, 0.55);
+            leftPaw.scale.set(1, 1.2, 0.8);
+            tigerGroup.add(leftPaw);
+            
+            const rightPaw = new THREE.Mesh(pawGeo, pawMat);
+            rightPaw.position.set(0.75, 0.1, 0.55);
+            rightPaw.scale.set(1, 1.2, 0.8);
+            tigerGroup.add(rightPaw);
+            
+            // 后脚
+            const footGeo = new THREE.SphereGeometry(0.4, 32, 32);
+            const leftFoot = new THREE.Mesh(footGeo, pawMat);
+            leftFoot.position.set(-0.55, -1, 0.35);
+            tigerGroup.add(leftFoot);
+            
+            const rightFoot = new THREE.Mesh(footGeo, pawMat);
+            rightFoot.position.set(0.55, -1, 0.35);
+            tigerGroup.add(rightFoot);
+            
+            // ========== 尾巴 - 可弯曲 ==========
+            const tailGroup = new THREE.Group();
+            
+            // 尾段1
+            const tail1 = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.15, 0.6, 16),
+                pawMat
+            );
+            tail1.rotation.x = Math.PI / 4;
+            tail1.position.set(0, 0, -0.3);
+            tailGroup.add(tail1);
+            
+            // 尾段2
+            const tail2 = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.15, 0.1, 0.5, 16),
+                pawMat
+            );
+            tail2.rotation.x = -Math.PI / 6;
+            tail2.position.set(0, -0.35, -0.7);
+            tailGroup.add(tail2);
+            
+            // 尾尖
+            const tailTip = new THREE.Mesh(
+                new THREE.SphereGeometry(0.15, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            tailTip.position.set(0, -0.2, -1);
+            tailGroup.add(tailTip);
+            
+            tailGroup.position.set(0, -0.3, -0.8);
+            tigerGroup.add(tailGroup);
+            
+            scene.add(tigerGroup);
+        }
+
+        function createTearSystem() {
+            const tearGeo = new THREE.SphereGeometry(0.05, 16, 16);
+            const tearMat = new THREE.MeshPhongMaterial({
+                color: 0x88ccff,
+                transparent: true,
+                opacity: 0,
+                shininess: 100
+            });
+            
+            // 左眼眼泪
+            const leftTear = new THREE.Mesh(tearGeo, tearMat.clone());
+            leftTear.position.set(-0.38, -0.15, 0.88);
+            leftTear.userData = { originalY: -0.15, side: 'left' };
+            headGroup.add(leftTear);
+            tears.push(leftTear);
+            
+            // 右眼眼泪
+            const rightTear = new THREE.Mesh(tearGeo, tearMat.clone());
+            rightTear.position.set(0.38, -0.15, 0.88);
+            rightTear.userData = { originalY: -0.15, side: 'right' };
+            headGroup.add(rightTear);
+            tears.push(rightTear);
+        }
+
+        function createGround() {
+            const planeGeo = new THREE.CircleGeometry(8, 64);
+            const planeMat = new THREE.MeshPhongMaterial({ 
+                color: 0x2d1b0f,
+                shininess: 5
+            });
+            const plane = new THREE.Mesh(planeGeo, planeMat);
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.y = -1.5;
+            plane.receiveShadow = true;
+            scene.add(plane);
+        }
+
+        function setupMouseControls(container) {
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMouseX = e.clientX;
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const delta = e.clientX - previousMouseX;
+                    cameraAngle += delta * 0.01;
+                    camera.position.x = Math.sin(cameraAngle) * 6;
+                    camera.position.z = Math.cos(cameraAngle) * 6;
+                    camera.lookAt(0, 0, 0);
+                    previousMouseX = e.clientX;
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            container.addEventListener('wheel', (e) => {
+                const delta = e.deltaY > 0 ? 1.1 : 0.9;
+                camera.position.multiplyScalar(delta);
+                camera.position.clampLength(3, 12);
+            });
+        }
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            
+            const time = Date.now() * 0.001;
+            
+            if (tigerGroup) {
+                // 呼吸动画
+                tigerGroup.position.y = Math.sin(time * 1.5) * 0.015;
+                
+                // 自动旋转
+                if (autoRotate) {
+                    tigerGroup.rotation.y += 0.005;
+                }
+                
+                // 情绪动画
+                const config = emotionConfigs[currentEmotion];
+                if (config) {
+                    // 耳朵动画
+                    if (leftEar && rightEar) {
+                        leftEar.rotation.z = Math.sin(time * 2) * 0.1 + config.earRotation;
+                        rightEar.rotation.z = -Math.sin(time * 2 + 1) * 0.1 - config.earRotation;
+                    }
+                    
+                    // 哭泣时颤抖
+                    if (currentEmotion === 'crying') {
+                        tigerGroup.position.x = (Math.random() - 0.5) * 0.015;
+                        tigerGroup.position.z = (Math.random() - 0.5) * 0.015;
+                    } else if (currentEmotion === 'acting-cute') {
+                        // 撒娇时歪头
+                        headGroup.rotation.z = Math.sin(time * 3) * 0.15 + 0.2;
+                        headGroup.rotation.y = Math.sin(time * 2) * 0.1;
+                    } else if (currentEmotion === 'happy') {
+                        // 开心时轻轻摇摆
+                        tigerGroup.rotation.z = Math.sin(time * 2) * 0.03;
+                        headGroup.rotation.z = 0;
+                        headGroup.rotation.y = 0;
+                    } else {
+                        tigerGroup.position.x = 0;
+                        tigerGroup.position.z = 0;
+                        headGroup.rotation.z = 0;
+                        headGroup.rotation.y = 0;
+                    }
+                }
+            }
+            
+            // 眼泪动画
+            if (currentEmotion === 'crying') {
+                tears.forEach((tear, i) => {
+                    const offset = i * 800;
+                    const cycle = (Date.now() + offset) % 2000;
+                    const progress = cycle / 2000;
+                    
+                    if (progress < 0.1) {
+                        tear.material.opacity = progress * 10 * 0.9;
+                        tear.position.y = tear.userData.originalY;
+                        tear.scale.setScalar(0.3 + progress * 7);
+                    } else if (progress < 0.85) {
+                        tear.material.opacity = 0.9 - (progress - 0.1) * 0.5;
+                        tear.position.y = tear.userData.originalY - (progress - 0.1) * 0.35;
+                        tear.scale.setScalar(1 + Math.sin(progress * 8) * 0.15);
+                    } else {
+                        tear.material.opacity = 0;
+                    }
+                });
+            } else {
+                tears.forEach(tear => {
+                    tear.material.opacity = 0;
+                });
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        function setEmotion(emotion) {
+            currentEmotion = emotion;
+            const config = emotionConfigs[emotion];
+            
+            // 更新按钮状态
+            document.querySelectorAll('.emotion-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + emotion).classList.add('active');
+            
+            // 更新情绪显示
+            document.getElementById('current-emotion').textContent = config.label;
+            document.getElementById('current-costume').textContent = config.costume;
+            
+            // 应用表情动画
+            if (leftEye && rightEye) {
+                // 平滑过渡眼睛大小
+                const targetScaleX = config.eyeScaleX;
+                const targetScaleY = config.eyeScaleY;
+                
+                leftEye.scale.set(targetScaleX, targetScaleY, 1);
+                rightEye.scale.set(targetScaleX, targetScaleY, 1);
+            }
+            
+            // 嘴巴动画
+            if (mouth) {
+                mouth.scale.set(config.mouthScale, config.mouthScale, 1);
+            }
+            
+            // 身体颜色变化
+            if (bodyGroup && bodyGroup.children[0]) {
+                bodyGroup.children[0].material.color.setHex(config.bodyColor);
+            }
+            
+            // 王字闪烁效果
+            if (wangMark) {
+                wangMark.children.forEach((child, i) => {
+                    setTimeout(() => {
+                        child.material.color.setHex(0xffaa00);
+                        setTimeout(() => {
+                            child.material.color.setHex(0x1a1a1a);
+                        }, 200);
+                    }, i * 100);
+                });
+            }
+        }
+
+        function triggerInteraction(type) {
+            const interactions = {
+                pet: { mood: 5, bond: 3, msg: '🤚 你摸了摸虎头，小小姚开心地蹭了蹭！' },
+                feed: { energy: 10, mood: 3, msg: '🥟 你喂了小小姚最爱的点心，它满足地舔了舔爪子！' },
+                play: { mood: 8, energy: -5, bond: 5, msg: '🎋 你们在竹林间嬉戏，小小姚兴奋得跳了起来！' },
+                hug: { bond: 8, mood: 5, msg: '🤗 你抱了抱小小姚，它在你怀里撒娇，尾巴轻轻摇摆~' }
+            };
+            
+            const action = interactions[type];
+            if (action.mood) mood = Math.min(100, mood + action.mood);
+            if (action.energy) energy = Math.min(100, Math.max(0, energy + action.energy));
+            if (action.bond) bond = Math.min(100, bond + action.bond);
+            
+            updateStatus();
+            
+            // 触发开心表情
+            setEmotion('happy');
+        }
+
+        function updateStatus() {
+            document.getElementById('mood-value').textContent = mood + '%';
+            document.getElementById('mood-bar').style.width = mood + '%';
+            document.getElementById('energy-value').textContent = energy + '%';
+            document.getElementById('energy-bar').style.width = energy + '%';
+            document.getElementById('bond-value').textContent = bond + '%';
+            document.getElementById('bond-bar').style.width = bond + '%';
+        }
+
+        function setCameraView(view) {
+            switch(view) {
+                case 'front':
+                    camera.position.set(0, 1.5, 6);
+                    break;
+                case 'side':
+                    camera.position.set(6, 1.5, 0);
+                    break;
+                case 'top':
+                    camera.position.set(0, 8, 0);
+                    break;
+            }
+            camera.lookAt(0, 0, 0);
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+        }
+
+        function resetView() {
+            camera.position.set(0, 1.5, 6);
+            camera.lookAt(0, 0, 0);
+            if (tigerGroup) tigerGroup.rotation.y = 0;
+            autoRotate = false;
+        }
+
+        // 初始化
+        window.onload = init;
+        
+        window.onresize = () => {
+            if (!camera || !renderer) return;
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        };
+    </script>
+</body>
+</html>

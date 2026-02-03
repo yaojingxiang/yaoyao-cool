@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D智能宠物小老虎 - 小小姚设计方案</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap');
+        
+        body { font-family: 'Noto Sans SC', sans-serif; background: #0f0f23; overflow-x: hidden; }
+        
+        /* 3D容器 */
+        #canvas-container { 
+            width: 100%; height: 500px; 
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            border-radius: 20px; overflow: hidden; position: relative;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 100px rgba(167, 139, 250, 0.2);
+        }
+        
+        /* 原型卡片 */
+        .prototype-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .prototype-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            border-color: rgba(167, 139, 250, 0.5);
+            box-shadow: 0 20px 40px rgba(167, 139, 250, 0.3);
+        }
+        .prototype-card.active {
+            border-color: #a78bfa;
+            box-shadow: 0 0 30px rgba(167, 139, 250, 0.5);
+        }
+        
+        /* 服装展示 */
+        .outfit-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .outfit-card:hover {
+            border-color: rgba(236, 72, 153, 0.5);
+            transform: scale(1.05);
+        }
+        
+        /* 情绪展示 */
+        .emotion-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .emotion-happy { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: white; }
+        .emotion-sad { background: linear-gradient(135deg, #60a5fa, #3b82f6); color: white; }
+        .emotion-cry { background: linear-gradient(135deg, #a78bfa, #7c3aed); color: white; }
+        .emotion-jealous { background: linear-gradient(135deg, #f472b6, #ec4899); color: white; }
+        .emotion-angry { background: linear-gradient(135deg, #f87171, #ef4444); color: white; }
+        
+        /* AI系统展示 */
+        .ai-feature {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(236, 72, 153, 0.2));
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        .ai-feature:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.3);
+        }
+        
+        /* 渲染图展示 */
+        .render-view {
+            background: linear-gradient(135deg, #1e1b4b, #312e81);
+            border-radius: 15px;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 80px;
+            position: relative;
+            overflow: hidden;
+        }
+        .render-view::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.1), transparent 50%);
+        }
+        
+        /* 标签 */
+        .tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 2px;
+        }
+        .tag-primary { background: rgba(167, 139, 250, 0.3); color: #c4b5fd; }
+        .tag-success { background: rgba(52, 211, 153, 0.3); color: #6ee7b7; }
+        .tag-warning { background: rgba(251, 191, 36, 0.3); color: #fcd34d; }
+        
+        /* 动画 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(167, 139, 250, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(167, 139, 250, 0.6); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        
+        /* 规格表格 */
+        .spec-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .spec-table th, .spec-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .spec-table th {
+            color: #a78bfa;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen">
+    <!-- 头部 -->
+    <header class="relative overflow-hidden py-12 px-4">
+        <div class="absolute inset-0 bg-gradient-to-br from-purple-900/50 via-pink-900/50 to-blue-900/50"></div>
+        <div class="absolute inset-0" style="background: url('data:image/svg+xml,%3Csvg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Cg fill=\"none\" fill-rule=\"evenodd\"%3E%3Cg fill=\"%239C92AC\" fill-opacity=\"0.05\"%3E%3Cpath d=\"M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E');"></div>
+        <div class="relative container mx-auto text-center">
+            <h1 class="text-5xl md:text-6xl font-black mb-4 bg-gradient-to-r from-purple-400 via-pink-400 to-yellow-400 bg-clip-text text-transparent">
+                3D智能宠物小老虎
+            </h1>
+            <p class="text-xl text-gray-300 mb-2">🐯 小小姚 · AI智能体设计方案 🐯</p>
+            <div class="flex justify-center gap-3 mt-6 flex-wrap">
+                <span class="tag tag-primary">🎨 5款原型设计</span>
+                <span class="tag tag-success">👔 15套服装系统</span>
+                <span class="tag tag-warning">🧠 AI情绪引擎</span>
+                <span class="tag tag-primary">🎭 动态表情系统</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 3D展示区域 -->
+    <section class="container mx-auto px-4 mb-12">
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- 3D视图 -->
+            <div class="lg:w-2/3">
+                <div id="canvas-container"></div>
+                <div class="flex justify-center gap-4 mt-4">
+                    <button onclick="changeView('front')" class="px-4 py-2 bg-purple-600 rounded-lg hover:bg-purple-700 transition">正面</button>
+                    <button onclick="changeView('side')" class="px-4 py-2 bg-purple-600 rounded-lg hover:bg-purple-700 transition">侧面</button>
+                    <button onclick="changeView('back')" class="px-4 py-2 bg-purple-600 rounded-lg hover:bg-purple-700 transition">背面</button>
+                    <button onclick="changeView('top')" class="px-4 py-2 bg-purple-600 rounded-lg hover:bg-purple-700 transition">顶部</button>
+                    <button onclick="toggleRotation()" class="px-4 py-2 bg-pink-600 rounded-lg hover:bg-pink-700 transition">自动旋转</button>
+                </div>
+            </div>
+            
+            <!-- 控制面板 -->
+            <div class="lg:w-1/3 space-y-4">
+                <div class="bg-white/10 backdrop-blur rounded-2xl p-6">
+                    <h3 class="text-xl font-bold mb-4 text-purple-300">🎭 情绪测试面板</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="setEmotion('happy')" class="emotion-badge emotion-happy cursor-pointer hover:scale-105 transition">
+                            😊 开心
+                        </button>
+                        <button onclick="setEmotion('sad')" class="emotion-badge emotion-sad cursor-pointer hover:scale-105 transition">
+                            😢 伤心
+                        </button>
+                        <button onclick="setEmotion('cry')" class="emotion-badge emotion-cry cursor-pointer hover:scale-105 transition">
+                            😭 大哭
+                        </button>
+                        <button onclick="setEmotion('jealous')" class="emotion-badge emotion-jealous cursor-pointer hover:scale-105 transition">
+                            😤 吃醋
+                        </button>
+                        <button onclick="setEmotion('angry')" class="emotion-badge emotion-angry cursor-pointer hover:scale-105 transition">
+                            😠 生气
+                        </button>
+                        <button onclick="setEmotion('normal')" class="emotion-badge bg-gray-600 cursor-pointer hover:scale-105 transition">
+                            😐 平静
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-white/10 backdrop-blur rounded-2xl p-6">
+                    <h3 class="text-xl font-bold mb-4 text-pink-300">👔 服装切换</h3>
+                    <div class="space-y-2">
+                        <button onclick="setOutfit('daily')" class="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl hover:from-blue-500 hover:to-blue-600 transition">
+                            👕 日常装
+                        </button>
+                        <button onclick="setOutfit('sport')" class="w-full py-3 bg-gradient-to-r from-green-600 to-green-700 rounded-xl hover:from-green-500 hover:to-green-600 transition">
+                            🏃 运动装
+                        </button>
+                        <button onclick="setOutfit('festival')" class="w-full py-3 bg-gradient-to-r from-red-600 to-pink-600 rounded-xl hover:from-red-500 hover:to-pink-500 transition">
+                            🎊 节日盛装
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 原型设计展示 -->
+    <section class="container mx-auto px-4 mb-16">
+        <h2 class="text-3xl font-bold mb-8 text-center">
+            <span class="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                🎨 五大原型设计方案
+            </span>
+        </h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 原型1: 萌系可爱型 -->
+            <div class="prototype-card active p-6" onclick="selectPrototype(0)">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-pink-300">原型A</h3>
+                    <span class="tag tag-success">推荐</span>
+                </div>
+                <div class="text-6xl mb-4 animate-float">🐯</div>
+                <h4 class="text-lg font-bold mb-2">萌系可爱型</h4>
+                <p class="text-gray-400 text-sm mb-4">圆润身形、超大眼睛、短手短脚，最符合QQ宠物经典风格</p>
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-pink-500/30 px-2 py-1 rounded">大头比例 1:1.5</span>
+                    <span class="text-xs bg-pink-500/30 px-2 py-1 rounded">圆滚滚身体</span>
+                </div>
+            </div>
+
+            <!-- 原型2: 科技未来型 -->
+            <div class="prototype-card p-6" onclick="selectPrototype(1)">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-cyan-300">原型B</h3>
+                    <span class="tag tag-primary">科技感</span>
+                </div>
+                <div class="text-6xl mb-4 animate-float" style="animation-delay: 0.5s">🤖</div>
+                <h4 class="text-lg font-bold mb-2">科技未来型</h4>
+                <p class="text-gray-400 text-sm mb-4">机械与生物结合，LED发光纹路，全息投影效果</p>
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-cyan-500/30 px-2 py-1 rounded">发光纹路</span>
+                    <span class="text-xs bg-cyan-500/30 px-2 py-1 rounded">机械装甲</span>
+                </div>
+            </div>
+
+            <!-- 原型3: 国风仙侠型 -->
+            <div class="prototype-card p-6" onclick="selectPrototype(2)">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-red-300">原型C</h3>
+                    <span class="tag tag-warning">国风</span>
+                </div>
+                <div class="text-6xl mb-4 animate-float" style="animation-delay: 1s">🎋</div>
+                <h4 class="text-lg font-bold mb-2">国风仙侠型</h4>
+                <p class="text-gray-400 text-sm mb-4">祥云纹路、灵力光效、古风服饰适配性极佳</p>
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-red-500/30 px-2 py-1 rounded">祥云纹理</span>
+                    <span class="text-xs bg-red-500/30 px-2 py-1 rounded">灵力光效</span>
+                </div>
+            </div>
+
+            <!-- 原型4: 酷炫街头型 -->
+            <div class="prototype-card p-6" onclick="selectPrototype(3)">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-purple-300">原型D</h3>
+                    <span class="tag tag-primary">潮流</span>
+                </div>
+                <div class="text-6xl mb-4 animate-float" style="animation-delay: 0.3s">😎</div>
+                <h4 class="text-lg font-bold mb-2">酷炫街头型</h4>
+                <p class="text-gray-400 text-sm mb-4">潮流穿搭首选，街头风格，适合年轻用户群体</p>
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-purple-500/30 px-2 py-1 rounded">修长比例</span>
+                    <span class="text-xs bg-purple-500/30 px-2 py-1 rounded">酷炫造型</span>
+                </div>
+            </div>
+
+            <!-- 原型5: 迷你Q版型 -->
+            <div class="prototype-card p-6" onclick="selectPrototype(4)">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-yellow-300">原型E</h3>
+                    <span class="tag tag-success">经典</span>
+                </div>
+                <div class="text-6xl mb-4 animate-float" style="animation-delay: 0.7s">⭐</div>
+                <h4 class="text-lg font-bold mb-2">迷你Q版型</h4>
+                <p class="text-gray-400 text-sm mb-4">超小体型、简化细节、移动端性能最优选择</p>
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-yellow-500/30 px-2 py-1 rounded">二头身比例</span>
+                    <span class="text-xs bg-yellow-500/30 px-2 py-1 rounded">极低多边形</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 服装设计展示 -->
+    <section class="container mx-auto px-4 mb-16">
+        <h2 class="text-3xl font-bold mb-8 text-center">
+            <span class="bg-gradient-to-r from-yellow-400 to-pink-400 bg-clip-text text-transparent">
+                👔 服装系统设计（每原型3套）
+            </span>
+        </h2>
+        
+        <!-- 原型A服装 -->
+        <div class="mb-12">
+            <h3 class="text-2xl font-bold mb-6 text-pink-300">🐯 原型A - 萌系可爱型 服装方案</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- 日常装 -->
+                <div class="outfit-card">
+                    <div class="text-5xl mb-4">👕</div>
+                    <h4 class="text-xl font-bold mb-2">日常休闲装</h4>
+                    <ul class="text-left text-sm text-gray-300 space-y-2">
+                        <li>• 纯棉质感T恤（可换色）</li>
+                        <li>• 背带牛仔裤</li>
+                        <li>• 虎头造型棒球帽</li>
+                        <li>• 帆布小背包</li>
+                        <li>• 条纹袜子+帆布鞋</li>
+                    </ul>
+                    <div class="mt-4 flex gap-2">
+                        <span class="text-xs bg-blue-500/30 px-2 py-1 rounded">6色可选</span>
+                        <span class="text-xs bg-green-500/30 px-2 py-1 rounded">日常</span>
+                    </div>
+                </div>
+                
+                <!-- 运动装 -->
+                <div class="outfit-card">
+                    <div class="text-5xl mb-4">🏃</div>
+                    <h4 class="text-xl font-bold mb-2">活力运动装</h4>
+                    <ul class="text-left text-sm text-gray-300 space-y-2">
+                        <li>• 速干运动背心</li>
+                        <li>• 运动短裤+护膝</li>
+                        <li>• 头带+运动腕带</li>
+                        <li>• 专业跑鞋</li>
+                        <li>• 运动水壶挂件</li>
+                    </ul>
+                    <div class="mt-4 flex gap-2">
+                        <span class="text-xs bg-orange-500/30 px-2 py-1 rounded">荧光配色</span>
+                        <span class="text-xs bg-red-500/30 px-2 py-1 rounded">运动</span>
+                    </div>
+                </div>
+                
+                <!-- 节日盛装 -->
+                <div class="outfit-card">
+                    <div class="text-5xl mb-4">🎊</div>
+                    <h4 class="text-xl font-bold mb-2">春节贺岁装</h4>
+                    <ul class="text-left text-sm text-gray-300 space-y-2">
+                        <li>• 红色唐装棉袄</li>
+                        <li>• 金色祥云刺绣</li>
+                        <li>• 虎头帽（带绒球）</li>
+                        <li>• 中国结挂饰</li>
+                        <li>• 福字红包道具</li>
+                    </ul>
+                    <div class="mt-4 flex gap-2">
+                        <span class="text-xs bg-red-500/30 px-2 py-1 rounded">限定</span>
+                        <span class="text-xs bg-yellow-500/30 px-2 py-1 rounded">动态粒子</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 其他原型服装简表 -->
+        <div class="bg-white/5 rounded-2xl p-6 overflow-x-auto">
+            <table class="spec-table">
+                <thead>
+                    <tr>
+                        <th>原型</th>
+                        <th>日常装主题</th>
+                        <th>运动装主题</th>
+                        <th>节日盛装主题</th>
+                        <th>特色功能</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="font-bold text-cyan-300">B 科技型</td>
+                        <td>全息便装+发光线条</td>
+                        <td>动力装甲+喷射背包</td>
+                        <td>赛博朋克霓虹装</td>
+                        <td>RGB呼吸灯效</td>
+                    </tr>
+                    <tr>
+                        <td class="font-bold text-red-300">C 国风型</td>
+                        <td>汉服常服+玉佩</td>
+                        <td>武道服+腰带</td>
+                        <td>凤冠霞帔+仙气特效</td>
+                        <td>粒子光效系统</td>
+                    </tr>
+                    <tr>
+                        <td class="font-bold text-purple-300">D 街头型</td>
+                        <td>Oversize卫衣+板鞋</td>
+                        <td>篮球服+球鞋</td>
+                        <td>舞台演出装+LED</td>
+                        <td>物理飘动效果</td>
+                    </tr>
+                    <tr>
+                        <td class="font-bold text-yellow-300">E Q版型</td>
+                        <td>简单上衣+纯色</td>
+                        <td>简约运动套装</td>
+                        <td>可爱动物睡衣</td>
+                        <td>极致性能优化</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- AI情绪系统 -->
+    <section class="container mx-auto px-4 mb-16">
+        <h2 class="text-3xl font-bold mb-8 text-center">
+            <span class="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                🧠 AI情绪与自主意识系统
+            </span>
+        </h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 情绪引擎 -->
+            <div class="ai-feature">
+                <h3 class="text-xl font-bold mb-4 text-purple-300">🎭 多维度情绪引擎</h3>
+                <div class="space-y-3">
+                    <div class="flex items-center gap-3">
+                        <span class="emotion-badge emotion-happy">😊 开心</span>
+                        <span class="text-sm text-gray-400">尾巴摇摆+跳跃动作</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="emotion-badge emotion-sad">😢 伤心</span>
+                        <span class="text-sm text-gray-400">耳朵下垂+慢速移动</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="emotion-badge emotion-cry">😭 大哭</span>
+                        <span class="text-sm text-gray-400">眼泪粒子+蜷缩动作</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="emotion-badge emotion-jealous">😤 吃醋</span>
+                        <span class="text-sm text-gray-400">鼓起腮帮+背对动作</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="emotion-badge emotion-angry">😠 生气</span>
+                        <span class="text-sm text-gray-400">炸毛效果+跺脚</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 自主意识 -->
+            <div class="ai-feature">
+                <h3 class="text-xl font-bold mb-4 text-pink-300">🤖 自主意识系统</h3>
+                <ul class="space-y-3 text-sm">
+                    <li class="flex items-start gap-2">
+                        <span class="text-pink-400">▸</span>
+                        <span><strong>记忆系统：</strong>记住用户的习惯和喜好</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-pink-400">▸</span>
+                        <span><strong>学习成长：</strong>使用越久越懂用户</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-pink-400">▸</span>
+                        <span><strong>主动互动：</strong>会主动找用户玩耍</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-pink-400">▸</span>
+                        <span><strong>情绪变化：</strong>根据互动改变心情</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-pink-400">▸</span>
+                        <span><strong>个性养成：</strong>每个小小姚都独一无二</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- 动态表现 -->
+            <div class="ai-feature">
+                <h3 class="text-xl font-bold mb-4 text-cyan-300">✨ 动态表现系统</h3>
+                <div class="space-y-3">
+                    <div class="bg-white/10 rounded-lg p-3">
+                        <div class="font-bold mb-1">面部表情</div>
+                        <div class="text-sm text-gray-400">12种基础表情 × 5种强度 = 60种变体</div>
+                    </div>
+                    <div class="bg-white/10 rounded-lg p-3">
+                        <div class="font-bold mb-1">肢体动作</div>
+                        <div class="text-sm text-gray-400">骨骼动画系统，支持200+种动作组合</div>
+                    </div>
+                    <div class="bg-white/10 rounded-lg p-3">
+                        <div class="font-bold mb-1">特效系统</div>
+                        <div class="text-sm text-gray-400">粒子效果+光影变化+材质切换</div>
+                    </div>
+                    <div class="bg-white/10 rounded-lg p-3">
+                        <div class="font-bold mb-1">语音互动</div>
+                        <div class="text-sm text-gray-400">情绪语音合成+语音识别反馈</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 多角度渲染展示 -->
+    <section class="container mx-auto px-4 mb-16">
+        <h2 class="text-3xl font-bold mb-8 text-center">
+            <span class="bg-gradient-to-r from-green-400 to-cyan-400 bg-clip-text text-transparent">
+                📐 多角度3D渲染预览
+            </span>
+        </h2>
+        
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="render-view">
+                <div class="relative z-10 animate-float">🐯</div>
+                <div class="absolute bottom-4 left-0 right-0 text-center text-sm font-bold">正面视图</div>
+            </div>
+            <div class="render-view">
+                <div class="relative z-10 animate-float" style="animation-delay: 0.5s; transform: rotateY(-90deg);">🐯</div>
+                <div class="absolute bottom-4 left-0 right-0 text-center text-sm font-bold">左侧视图</div>
+            </div>
+            <div class="render-view">
+                <div class="relative z-10 animate-float" style="animation-delay: 1s; transform: rotateY(90deg);">🐯</div>
+                <div class="absolute bottom-4 left-0 right-0 text-center text-sm font-bold">右侧视图</div>
+            </div>
+            <div class="render-view">
+                <div class="relative z-10 animate-float" style="animation-delay: 0.3s; transform: rotateX(90deg);">🐯</div>
+                <div class="absolute bottom-4 left-0 right-0 text-center text-sm font-bold">顶部视图</div>
+            </div>
+        </div>
+        
+        <div class="mt-8 bg-white/10 rounded-2xl p-6">
+            <h3 class="text-xl font-bold mb-4 text-center">📊 原型A技术规格</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div class="bg-white/10 rounded-xl p-4">
+                    <div class="text-3xl font-bold text-purple-400">2,450</div>
+                    <div class="text-sm text-gray-400">多边形面数</div>
+                </div>
+                <div class="bg-white/10 rounded-xl p-4">
+                    <div class="text-3xl font-bold text-pink-400">28</div>
+                    <div class="text-sm text-gray-400">骨骼节点</div>
+                </div>
+                <div class="bg-white/10 rounded-xl p-4">
+                    <div class="text-3xl font-bold text-cyan-400">4K</div>
+                    <div class="text-sm text-gray-400">纹理分辨率</div>
+                </div>
+                <div class="bg-white/10 rounded-xl p-4">
+                    <div class="text-3xl font-bold text-yellow-400">60fps</div>
+                    <div class="text-sm text-gray-400">目标帧率</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 推荐方案 -->
+    <section class="container mx-auto px-4 mb-16">
+        <div class="bg-gradient-to-r from-purple-900/50 to-pink-900/50 rounded-3xl p-8 border border-purple-500/30">
+            <h2 class="text-3xl font-bold mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
+                🏆 设计推荐方案
+            </h2>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="text-xl font-bold mb-4 text-pink-300">✅ 首选方案：原型A（萌系可爱型）</h3>
+                    <ul class="space-y-2 text-gray-300">
+                        <li>• 最贴近QQ宠物经典形象，用户接受度高</li>
+                        <li>• 服装设计空间大，易于扩展</li>
+                        <li>• 情绪表达夸张可爱，符合AI宠物定位</li>
+                        <li>• 技术实现难度适中，性能与效果平衡</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold mb-4 text-cyan-300">🎯 实施建议</h3>
+                    <ul class="space-y-2 text-gray-300">
+                        <li>• 优先开发情绪引擎核心功能</li>
+                        <li>• 采用程序化服装生成减少美术工作量</li>
+                        <li>• 预留节日限定皮肤扩展接口</li>
+                        <li>• 云端AI模型支持持续学习进化</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer class="py-8 text-center text-gray-500">
+        <p>🐯 3D智能宠物小老虎「小小姚」设计方案 v1.0</p>
+        <p class="text-sm mt-2">大大姚专属定制 | 智能姚姚酷</p>
+    </footer>
+
+    <!-- Three.js 3D场景脚本 -->
+    <script>
+        let scene, camera, renderer, controls, tiger;
+        let currentEmotion = 'normal';
+        let autoRotate = false;
+        let tigerGroup;
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            
+            // 场景
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x1a1a2e, 10, 50);
+            
+            // 相机
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 2, 8);
+            
+            // 渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            // 控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // 灯光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 7);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+            
+            const purpleLight = new THREE.PointLight(0xa78bfa, 0.5, 20);
+            purpleLight.position.set(-5, 5, -5);
+            scene.add(purpleLight);
+            
+            // 创建小老虎
+            createTiger();
+            
+            // 地面
+            const planeGeometry = new THREE.PlaneGeometry(20, 20);
+            const planeMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x1a1a2e,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.y = -1.5;
+            plane.receiveShadow = true;
+            scene.add(plane);
+            
+            // 动画循环
+            animate();
+        }
+
+        function createTiger() {
+            tigerGroup = new THREE.Group();
+            
+            // 身体（橙色圆球）
+            const bodyGeometry = new THREE.SphereGeometry(1, 32, 32);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xff8c00,
+                roughness: 0.6,
+                metalness: 0.1
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.castShadow = true;
+            tigerGroup.add(body);
+            
+            // 肚子（白色）
+            const bellyGeometry = new THREE.SphereGeometry(0.7, 32, 32);
+            const bellyMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const belly = new THREE.Mesh(bellyGeometry, bellyMaterial);
+            belly.position.set(0, -0.2, 0.4);
+            belly.scale.set(1, 0.8, 0.5);
+            tigerGroup.add(belly);
+            
+            // 头（大圆球）
+            const headGeometry = new THREE.SphereGeometry(0.9, 32, 32);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xff8c00 });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.set(0, 1.3, 0.3);
+            head.castShadow = true;
+            tigerGroup.add(head);
+            
+            // 眼睛
+            const eyeGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+            const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.3, 1.4, 1);
+            tigerGroup.add(leftEye);
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.3, 1.4, 1);
+            tigerGroup.add(rightEye);
+            
+            // 眼睛高光
+            const shineGeometry = new THREE.SphereGeometry(0.05, 8, 8);
+            const shineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const leftShine = new THREE.Mesh(shineGeometry, shineMaterial);
+            leftShine.position.set(-0.25, 1.45, 1.1);
+            tigerGroup.add(leftShine);
+            const rightShine = new THREE.Mesh(shineGeometry, shineMaterial);
+            rightShine.position.set(0.35, 1.45, 1.1);
+            tigerGroup.add(rightShine);
+            
+            // 鼻子
+            const noseGeometry = new THREE.SphereGeometry(0.08, 16, 16);
+            const noseMaterial = new THREE.MeshStandardMaterial({ color: 0xff69b4 });
+            const nose = new THREE.Mesh(noseGeometry, noseMaterial);
+            nose.position.set(0, 1.2, 1.1);
+            tigerGroup.add(nose);
+            
+            // 耳朵
+            const earGeometry = new THREE.ConeGeometry(0.3, 0.5, 16);
+            const earMaterial = new THREE.MeshStandardMaterial({ color: 0xff8c00 });
+            const leftEar = new THREE.Mesh(earGeometry, earMaterial);
+            leftEar.position.set(-0.5, 2, 0.3);
+            leftEar.rotation.z = 0.3;
+            tigerGroup.add(leftEar);
+            const rightEar = new THREE.Mesh(earGeometry, earMaterial);
+            rightEar.position.set(0.5, 2, 0.3);
+            rightEar.rotation.z = -0.3;
+            tigerGroup.add(rightEar);
+            
+            // 耳朵内部（白色）
+            const innerEarGeometry = new THREE.ConeGeometry(0.15, 0.3, 16);
+            const innerEarMaterial = new THREE.MeshStandardMaterial({ color: 0xffc0cb });
+            const leftInnerEar = new THREE.Mesh(innerEarGeometry, innerEarMaterial);
+            leftInnerEar.position.set(-0.5, 2, 0.35);
+            leftInnerEar.rotation.z = 0.3;
+            tigerGroup.add(leftInnerEar);
+            const rightInnerEar = new THREE.Mesh(innerEarGeometry, innerEarMaterial);
+            rightInnerEar.position.set(0.5, 2, 0.35);
+            rightInnerEar.rotation.z = -0.3;
+            tigerGroup.add(rightInnerEar);
+            
+            // 条纹（黑色圆环）
+            for (let i = 0; i < 3; i++) {
+                const stripeGeometry = new THREE.TorusGeometry(0.7 + i * 0.15, 0.03, 8, 32);
+                const stripeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+                const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
+                stripe.position.set(0, 0.3 - i * 0.4, 0);
+                stripe.rotation.x = Math.PI / 2;
+                tigerGroup.add(stripe);
+            }
+            
+            // 手
+            const armGeometry = new THREE.SphereGeometry(0.35, 16, 16);
+            const armMaterial = new THREE.MeshStandardMaterial({ color: 0xff8c00 });
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.8, 0.3, 0.5);
+            tigerGroup.add(leftArm);
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.8, 0.3, 0.5);
+            tigerGroup.add(rightArm);
+            
+            // 脚
+            const legGeometry = new THREE.SphereGeometry(0.4, 16, 16);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0xff8c00 });
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.5, -1.2, 0.3);
+            tigerGroup.add(leftLeg);
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.5, -1.2, 0.3);
+            tigerGroup.add(rightLeg);
+            
+            // 尾巴
+            const tailGeometry = new THREE.CylinderGeometry(0.1, 0.2, 1.5, 16);
+            const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xff8c00 });
+            const tail = new THREE.Mesh(tailGeometry, tailMaterial);
+            tail.position.set(0, -0.5, -1);
+            tail.rotation.x = -0.5;
+            tigerGroup.add(tail);
+            
+            scene.add(tigerGroup);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (autoRotate && tigerGroup) {
+                tigerGroup.rotation.y += 0.01;
+            }
+            
+            // 呼吸动画
+            if (tigerGroup) {
+                const time = Date.now() * 0.001;
+                tigerGroup.scale.y = 1 + Math.sin(time * 2) * 0.02;
+                tigerGroup.scale.x = 1 + Math.cos(time * 2) * 0.01;
+                tigerGroup.scale.z = 1 + Math.cos(time * 2) * 0.01;
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function changeView(view) {
+            if (!camera) return;
+            switch(view) {
+                case 'front':
+                    camera.position.set(0, 2, 8);
+                    break;
+                case 'side':
+                    camera.position.set(8, 2, 0);
+                    break;
+                case 'back':
+                    camera.position.set(0, 2, -8);
+                    break;
+                case 'top':
+                    camera.position.set(0, 8, 0);
+                    break;
+            }
+            camera.lookAt(0, 0, 0);
+        }
+
+        function toggleRotation() {
+            autoRotate = !autoRotate;
+        }
+
+        function setEmotion(emotion) {
+            currentEmotion = emotion;
+            if (!tigerGroup) return;
+            
+            // 根据情绪改变颜色和动画
+            const body = tigerGroup.children[0];
+            const head = tigerGroup.children[2];
+            
+            switch(emotion) {
+                case 'happy':
+                    body.material.color.setHex(0xffa500);
+                    body.material.emissive.setHex(0x331100);
+                    tigerGroup.position.y = Math.sin(Date.now() * 0.01) * 0.2;
+                    break;
+                case 'sad':
+                    body.material.color.setHex(0x6666ff);
+                    body.material.emissive.setHex(0x000033);
+                    head.rotation.x = 0.3;
+                    break;
+                case 'cry':
+                    body.material.color.setHex(0x4444aa);
+                    body.material.emissive.setHex(0x000044);
+                    break;
+                case 'jealous':
+                    body.material.color.setHex(0xff69b4);
+                    body.material.emissive.setHex(0x330011);
+                    break;
+                case 'angry':
+                    body.material.color.setHex(0xff4444);
+                    body.material.emissive.setHex(0x330000);
+                    break;
+                default:
+                    body.material.color.setHex(0xff8c00);
+                    body.material.emissive.setHex(0x000000);
+                    head.rotation.x = 0;
+            }
+        }
+
+        function setOutfit(type) {
+            // 这里可以根据服装类型改变小老虎的装饰
+            console.log('设置服装:', type);
+        }
+
+        function selectPrototype(index) {
+            // 更新选中状态
+            document.querySelectorAll('.prototype-card').forEach((card, i) => {
+                if (i === index) card.classList.add('active');
+                else card.classList.remove('active');
+            });
+            
+            // 改变3D模型的颜色来表示不同原型
+            if (!tigerGroup) return;
+            const body = tigerGroup.children[0];
+            
+            const colors = [0xff8c00, 0x00ffff, 0xff0000, 0x9900ff, 0xffd700];
+            body.material.color.setHex(colors[index]);
+        }
+
+        // 初始化
+        window.onload = init3D;
+        window.onresize = () => {
+            if (!camera || !renderer) return;
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        };
+    </script>
+</body>
+</html>
